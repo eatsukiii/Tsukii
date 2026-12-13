@@ -1,0 +1,2288 @@
+-- ITSUKI UI (MERGED - CLAUDE'S ESP + MY WORKING BASE)
+print("[Itsuki UI] Starting...")
+
+local ok, err = xpcall(function()
+	local Players = game:GetService("Players")
+	local UserInputService = game:GetService("UserInputService")
+	local RunService = game:GetService("RunService")
+	local ContentProvider = game:GetService("ContentProvider")
+	local TweenService = game:GetService("TweenService")
+	local HttpService = game:GetService("HttpService")
+	local TeleportService = game:GetService("TeleportService")
+	local Stats = game:GetService("Stats")
+	local SoundService = game:GetService("SoundService")
+	local Lighting = game:GetService("Lighting")
+
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
+
+	local ZERO = UDim2.new(0, 0, 0, 0)
+
+	-- IMAGE IDS
+	local CHIBI_IMAGE = "rbxassetid://93447936278395"
+	local BACKGROUND_IMAGE = "rbxassetid://100614394377066"
+	local ICON_FRAMES = {
+		"rbxassetid://85033110979589",
+		"rbxassetid://131883798868466",
+		"rbxassetid://103960357418945",
+	}
+
+	local TYPEWRITER_FONT = Enum.Font.Code
+	pcall(function() TYPEWRITER_FONT = Enum.Font.SpecialElite end)
+
+	-- REMOVE OLD GUI
+	for _, guiName in ipairs({"CherryBlossomUI", "ItsukiUI"}) do
+		local old = playerGui:FindFirstChild(guiName)
+		if old then old:Destroy() end
+	end
+
+	-- COLORS (Fixed dark gray text that is readable)
+	local colors = {
+		white = Color3.fromRGB(255, 255, 255),
+		softWhite = Color3.fromRGB(235, 240, 255),
+		muted = Color3.fromRGB(150, 150, 150),
+		red = Color3.fromRGB(255, 180, 195),
+		text = Color3.fromRGB(70, 70, 70),
+	}
+
+	-- SCREEN GUI
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "ItsukiUI"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 100
+
+	local guiParent = playerGui
+	pcall(function()
+		local hui = gethui and gethui()
+		if hui then guiParent = hui end
+	end)
+
+	pcall(function()
+		local old = guiParent:FindFirstChild("ItsukiUI")
+		if old and old ~= gui then old:Destroy() end
+	end)
+
+	local okParent = pcall(function() gui.Parent = guiParent end)
+	if not okParent then gui.Parent = playerGui end
+
+	-- HELPERS
+	local function corner(object, radius)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, radius or 10)
+		c.Parent = object
+		return c
+	end
+
+	local function stroke(object, color, thickness, transparency)
+		local s = Instance.new("UIStroke")
+		s.Color = color or colors.white
+		s.Thickness = thickness or 1
+		s.Transparency = transparency or 0
+		s.Parent = object
+		return s
+	end
+
+	local function makeLabel(parent, text, size, position, textSize, color)
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Text = text
+		label.TextColor3 = color or colors.text
+		label.Font = TYPEWRITER_FONT
+		label.TextSize = textSize or 14
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextYAlignment = Enum.TextYAlignment.Center
+		label.Size = size
+		label.Position = position or ZERO
+		label.Parent = parent
+		return label
+	end
+
+	local function makeButton(parent, text, size, position, buttonColor)
+		local button = Instance.new("TextButton")
+		button.Text = text
+		button.TextColor3 = colors.text
+		button.TextSize = 13
+		button.Font = TYPEWRITER_FONT
+		button.BackgroundColor3 = buttonColor or colors.softWhite
+		button.BackgroundTransparency = 0.78
+		button.BorderSizePixel = 0
+		button.Size = size
+		button.Position = position or ZERO
+		button.AutoButtonColor = false
+		button.Parent = parent
+		corner(button, 10)
+		local outline = stroke(button, colors.white, 1, 0.55)
+		button.MouseEnter:Connect(function()
+			button.BackgroundTransparency = 0.55
+			outline.Transparency = 0.15
+		end)
+		button.MouseLeave:Connect(function()
+			button.BackgroundTransparency = 0.78
+			outline.Transparency = 0.55
+		end)
+		return button
+	end
+
+	local function makeBox(parent, placeholder, defaultText)
+		local box = Instance.new("TextBox")
+		box.Size = UDim2.new(1, 0, 0, 36)
+		box.BackgroundColor3 = colors.white
+		box.BackgroundTransparency = 0.80
+		box.BorderSizePixel = 0
+		box.TextColor3 = colors.text
+		box.PlaceholderColor3 = colors.muted
+		box.PlaceholderText = placeholder
+		box.Text = defaultText or ""
+		box.ClearTextOnFocus = false
+		box.Font = TYPEWRITER_FONT
+		box.TextSize = 13
+		box.Parent = parent
+		corner(box, 8)
+		stroke(box, colors.white, 1, 0.58)
+		return box
+	end
+
+	local function makeSlider(parent, labelText, minValue, maxValue, defaultValue, unitLabel)
+		minValue = minValue or 0
+		maxValue = maxValue or 100
+		if maxValue <= minValue then maxValue = minValue + 1 end
+		local slider = {}
+		slider.Value = math.clamp(defaultValue or minValue, minValue, maxValue)
+		slider.Min = minValue
+		slider.Max = maxValue
+
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, 0, 0, 34)
+		row.BackgroundTransparency = 1
+		row.Parent = parent
+
+		makeLabel(row, labelText, UDim2.new(0.55, 0, 1, 0), ZERO, 12, colors.text)
+		local valueLabel = makeLabel(row, tostring(slider.Value), UDim2.new(0.45, -4, 1, 0), UDim2.new(0.55, 0, 0, 0), 12, colors.text)
+		valueLabel.TextXAlignment = Enum.TextXAlignment.Right
+
+		local track = Instance.new("Frame")
+		track.Size = UDim2.new(1, 0, 0, 16)
+		track.Position = UDim2.new(0, 0, 0, 30)
+		track.BackgroundColor3 = colors.white
+		track.BackgroundTransparency = 0.82
+		track.BorderSizePixel = 0
+		track.Parent = parent
+		corner(track, 8)
+		stroke(track, colors.white, 1, 0.72)
+
+		local fill = Instance.new("Frame")
+		fill.Size = UDim2.fromScale(0.5, 1)
+		fill.BackgroundColor3 = colors.text
+		fill.BackgroundTransparency = 0.2
+		fill.BorderSizePixel = 0
+		fill.Parent = track
+		corner(fill, 8)
+
+		local knob = Instance.new("Frame")
+		knob.AnchorPoint = Vector2.new(0.5, 0.5)
+		knob.Size = UDim2.fromOffset(16, 16)
+		knob.Position = UDim2.new(0.5, 0, 0.5, 0)
+		knob.BackgroundColor3 = colors.white
+		knob.BorderSizePixel = 0
+		knob.ZIndex = 2
+		knob.Parent = track
+		corner(knob, 999)
+		stroke(knob, colors.text, 1, 0)
+
+		local dragging = false
+		local function render(value)
+			value = math.clamp(math.floor(value + 0.5), slider.Min, slider.Max)
+			slider.Value = value
+			local a = (value - slider.Min) / (slider.Max - slider.Min)
+			fill.Size = UDim2.fromScale(a, 1)
+			knob.Position = UDim2.new(a, 0, 0.5, 0)
+			valueLabel.Text = tostring(value) .. (unitLabel and (" " .. unitLabel) or "")
+		end
+
+		local function fromX(px)
+			local width = track.AbsoluteSize.X
+			if width <= 0 then return end
+			local a = math.clamp((px - track.AbsolutePosition.X) / width, 0, 1)
+			render(slider.Min + a * (slider.Max - slider.Min))
+			if slider.OnChanged then slider.OnChanged(slider.Value) end
+		end
+
+		local function bindDrag(obj)
+			obj.InputBegan:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch then
+					dragging = true
+					fromX(input.Position.X)
+					input.Changed:Connect(function()
+						if input.UserInputState == Enum.UserInputState.End then
+							dragging = false
+						end
+					end)
+				end
+			end)
+		end
+		bindDrag(knob)
+		bindDrag(track)
+
+		UserInputService.InputChanged:Connect(function(input)
+			if not dragging then return end
+			if input.UserInputType == Enum.UserInputType.MouseMovement
+				or input.UserInputType == Enum.UserInputType.Touch then
+				fromX(input.Position.X)
+			end
+		end)
+
+		function slider:Set(value)
+			render(value)
+			if self.OnChanged then self.OnChanged(self.Value) end
+		end
+
+		render(slider.Value)
+		return slider
+	end
+
+	-- GLOBAL PETAL SYSTEM
+	local activePetalContainers = {}
+	local petalActive = true
+
+	local function createPetal(container)
+		local petal = Instance.new("Frame")
+		petal.Name = "Petal"
+		petal.BackgroundColor3 = colors.white
+		petal.BackgroundTransparency = math.random(35, 65) / 100
+		petal.BorderSizePixel = 0
+		petal.Size = UDim2.fromOffset(math.random(4, 8), math.random(6, 12))
+		petal.Position = UDim2.new(math.random(), 0, -0.1, 0)
+		petal.ZIndex = container.ZIndex
+		petal.Parent = container
+		corner(petal, 4)
+
+		local strokePetal = Instance.new("UIStroke")
+		strokePetal.Color = colors.white
+		strokePetal.Thickness = 0.5
+		strokePetal.Transparency = 0.5
+		strokePetal.Parent = petal
+
+		petal.Rotation = math.random(0, 360)
+		local fallDuration = math.random(60, 110) / 10
+		local drift = (math.random() - 0.5) * 0.15
+		local spin = (math.random() - 0.5) * 180
+
+		petal:TweenPosition(
+			UDim2.new(petal.Position.X.Scale + drift, 0, 1.1, 0),
+			Enum.EasingDirection.In,
+			Enum.EasingStyle.Linear,
+			fallDuration,
+			true,
+			function()
+				if petal.Parent then petal:Destroy() end
+			end
+		)
+
+		TweenService:Create(petal, TweenInfo.new(fallDuration, Enum.EasingStyle.Linear), {
+			Rotation = petal.Rotation + spin
+		}):Play()
+	end
+
+	local spawnAccumulator = 0
+	RunService.Heartbeat:Connect(function(dt)
+		if not petalActive then return end
+		spawnAccumulator = spawnAccumulator + dt
+		if spawnAccumulator >= 0.6 then
+			spawnAccumulator = 0
+			for i = #activePetalContainers, 1, -1 do
+				local container = activePetalContainers[i]
+				if container and container.Parent then
+					createPetal(container)
+				else
+					table.remove(activePetalContainers, i)
+				end
+			end
+		end
+	end)
+
+	-- UNIVERSAL DECOR APPLIER
+	local function applyDecor(win, zBase)
+		local bg = Instance.new("ImageLabel")
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BackgroundTransparency = 1
+		bg.Image = BACKGROUND_IMAGE
+		bg.ImageTransparency = 0.1
+		bg.ScaleType = Enum.ScaleType.Crop
+		bg.ZIndex = zBase
+		bg.Parent = win
+		corner(bg, 10)
+
+		local pc = Instance.new("Frame")
+		pc.Size = UDim2.fromScale(1, 1)
+		pc.BackgroundTransparency = 1
+		pc.ClipsDescendants = true
+		pc.ZIndex = zBase + 2
+		pc.Parent = win
+		corner(pc, 10)
+		table.insert(activePetalContainers, pc)
+
+		local tnt = Instance.new("Frame")
+		tnt.Size = UDim2.fromScale(1, 1)
+		tnt.BackgroundColor3 = colors.white
+		tnt.BackgroundTransparency = 0.91
+		tnt.BorderSizePixel = 0
+		tnt.ZIndex = zBase + 1
+		tnt.Parent = win
+		corner(tnt, 10)
+	end
+
+	-- MAIN WINDOW
+	local window = Instance.new("Frame")
+	window.Name = "MainWindow"
+	window.Size = UDim2.fromOffset(400, 290)
+	window.Position = UDim2.new(0.5, -200, 0.5, -145)
+	window.BackgroundTransparency = 1
+	window.BorderSizePixel = 0
+	window.ClipsDescendants = false
+	window.ZIndex = 1
+	window.Parent = gui
+	corner(window, 16)
+
+	local animatedOutline = stroke(window, colors.white, 5, 0)
+	local outlineGradient = Instance.new("UIGradient")
+	outlineGradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(170, 170, 170)),
+		ColorSequenceKeypoint.new(0.35, Color3.fromRGB(225, 225, 225)),
+		ColorSequenceKeypoint.new(0.50, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.65, Color3.fromRGB(225, 225, 225)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 170, 170))
+	})
+	outlineGradient.Transparency = NumberSequence.new(0)
+	outlineGradient.Parent = animatedOutline
+
+	local outlineRotation = 0
+	local outlineConnection = RunService.RenderStepped:Connect(function(dt)
+		outlineRotation = (outlineRotation + dt * 18) % 360
+		outlineGradient.Rotation = outlineRotation
+	end)
+
+	applyDecor(window, 1)
+
+	-- ITSUKI MASCOT
+	local MASCOT_IMAGE = "rbxassetid://140582965403134"
+	task.spawn(function()
+		local mascot = Instance.new("ImageLabel")
+		mascot.Name = "ItsukiMascot"
+		mascot.AnchorPoint = Vector2.new(1, 1)
+		mascot.Size = UDim2.fromOffset(150, 266)
+		mascot.Position = UDim2.new(0, 10, 1, 0)
+		mascot.BackgroundTransparency = 1
+		mascot.Image = MASCOT_IMAGE
+		mascot.ImageTransparency = 1
+		mascot.ScaleType = Enum.ScaleType.Fit
+		mascot.ZIndex = 20
+		mascot.Parent = window
+
+		local bubble = Instance.new("Frame")
+		bubble.AnchorPoint = Vector2.new(0.5, 1)
+		bubble.Size = UDim2.fromOffset(170, 40)
+		bubble.Position = UDim2.new(0.5, 0, 0, -6)
+		bubble.BackgroundColor3 = colors.white
+		bubble.BackgroundTransparency = 1
+		bubble.BorderSizePixel = 0
+		bubble.ZIndex = 21
+		bubble.Parent = mascot
+		corner(bubble, 14)
+		local bubbleStroke = stroke(bubble, Color3.fromRGB(255, 180, 195), 1.5, 1)
+
+		local tail = Instance.new("Frame")
+		tail.AnchorPoint = Vector2.new(0.5, 0.5)
+		tail.Size = UDim2.fromOffset(12, 12)
+		tail.Position = UDim2.new(0.5, 0, 1, 0)
+		tail.Rotation = 45
+		tail.BackgroundColor3 = colors.white
+		tail.BackgroundTransparency = 1
+		tail.BorderSizePixel = 0
+		tail.ZIndex = 20
+		tail.Parent = bubble
+
+		local bubbleText = Instance.new("TextLabel")
+		bubbleText.Size = UDim2.fromScale(1, 1)
+		bubbleText.BackgroundTransparency = 1
+		bubbleText.Text = "Hello, Itsuki user!"
+		bubbleText.Font = TYPEWRITER_FONT
+		bubbleText.TextSize = 14
+		bubbleText.TextColor3 = Color3.fromRGB(90, 90, 90)
+		bubbleText.TextTransparency = 1
+		bubbleText.ZIndex = 22
+		bubbleText.Parent = bubble
+
+		pcall(function() ContentProvider:PreloadAsync({mascot}) end)
+
+		local function tween(obj, t, props)
+			local tw = TweenService:Create(obj, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
+			tw:Play()
+			return tw
+		end
+
+		tween(mascot, 0.5, {ImageTransparency = 0})
+		task.wait(0.6)
+		local bubbleScale = Instance.new("UIScale")
+		bubbleScale.Scale = 0.6
+		bubbleScale.Parent = bubble
+		TweenService:Create(bubbleScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
+		tween(bubble, 0.25, {BackgroundTransparency = 0.05})
+		tween(tail, 0.25, {BackgroundTransparency = 0.05})
+		tween(bubbleStroke, 0.25, {Transparency = 0})
+		tween(bubbleText, 0.25, {TextTransparency = 0})
+
+		task.wait(3.5)
+
+		local fadeTime = 0.6
+		tween(mascot, fadeTime, {ImageTransparency = 1})
+		tween(bubble, fadeTime, {BackgroundTransparency = 1})
+		tween(tail, fadeTime, {BackgroundTransparency = 1})
+		tween(bubbleStroke, fadeTime, {Transparency = 1})
+		tween(bubbleText, fadeTime, {TextTransparency = 1})
+		task.wait(fadeTime + 0.05)
+		mascot:Destroy()
+	end)
+
+	-- HEADER
+	local header = Instance.new("Frame")
+	header.Name = "Header"
+	header.Size = UDim2.new(1, 0, 0, 48)
+	header.BackgroundColor3 = colors.white
+	header.BackgroundTransparency = 0.78
+	header.BorderSizePixel = 0
+	header.ZIndex = 3
+	header.Parent = window
+	corner(header, 14)
+	stroke(header, colors.white, 1, 0.72)
+
+	local title = makeLabel(header, "Itsuki", UDim2.new(1, -100, 1, 0), UDim2.fromOffset(15, 0), 16, colors.text)
+	title.ZIndex = 4
+
+	local closeButton = makeButton(header, "X", UDim2.fromOffset(32, 30), UDim2.new(1, -42, 0, 9), colors.red)
+	closeButton.TextSize = 20
+	closeButton.ZIndex = 4
+
+	-- DRAGGING
+	local dragging, dragInput, dragStart, startPosition
+	header.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPosition = window.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then dragging = false end
+			end)
+		end
+	end)
+	header.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and input == dragInput then
+			local delta = input.Position - dragStart
+			window.Position = UDim2.new(
+				startPosition.X.Scale, startPosition.X.Offset + delta.X,
+				startPosition.Y.Scale, startPosition.Y.Offset + delta.Y
+			)
+		end
+	end)
+
+	-- SIDEBAR
+	local sidebar = Instance.new("ScrollingFrame")
+	sidebar.Name = "Sidebar"
+	sidebar.Position = UDim2.fromOffset(10, 58)
+	sidebar.Size = UDim2.new(0, 132, 1, -68)
+	sidebar.BackgroundColor3 = colors.white
+	sidebar.BackgroundTransparency = 0.82
+	sidebar.BorderSizePixel = 0
+	sidebar.ScrollBarThickness = 4
+	sidebar.ScrollBarImageColor3 = colors.white
+	sidebar.CanvasSize = ZERO
+	sidebar.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	sidebar.ZIndex = 3
+	sidebar.Parent = window
+	corner(sidebar, 10)
+	stroke(sidebar, colors.white, 1, 0.72)
+
+	local sidebarLayout = Instance.new("UIListLayout")
+	sidebarLayout.Padding = UDim.new(0, 6)
+	sidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	sidebarLayout.Parent = sidebar
+
+	-- CONTENT
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.Position = UDim2.fromOffset(152, 58)
+	content.Size = UDim2.new(1, -162, 1, -68)
+	content.BackgroundColor3 = colors.white
+	content.BackgroundTransparency = 0.84
+	content.BorderSizePixel = 0
+	content.ClipsDescendants = true
+	content.ZIndex = 3
+	content.Parent = window
+	corner(content, 10)
+	stroke(content, colors.white, 1, 0.75)
+
+	-- PAGES
+	local pages = {}
+	local function createPage(name)
+		local page = Instance.new("ScrollingFrame")
+		page.Name = name
+		page.Size = UDim2.new(1, -16, 1, -16)
+		page.Position = UDim2.fromOffset(8, 8)
+		page.BackgroundTransparency = 1
+		page.BorderSizePixel = 0
+		page.ScrollBarThickness = 4
+		page.ScrollBarImageColor3 = colors.white
+		page.CanvasSize = ZERO
+		page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		page.Visible = false
+		page.ZIndex = 4
+		page.Parent = content
+		local layout = Instance.new("UIListLayout")
+		layout.Padding = UDim.new(0, 8)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = page
+		pages[name] = page
+		return page
+	end
+
+	local function showPage(name)
+		for pageName, page in pairs(pages) do
+			page.Visible = (pageName == name)
+		end
+	end
+
+	local movementPage  = createPage("Movement")
+	local combatPage    = createPage("Combat")
+	local utilityPage   = createPage("Utility")
+	local teleportPage  = createPage("Teleport")
+	local animationPage = createPage("Animation")
+	local settingsPage  = createPage("Settings")
+
+	local function addSection(parent, text)
+		return makeLabel(parent, text, UDim2.new(1, -4, 0, 26), ZERO, 14, colors.text)
+	end
+
+	local function addTab(name, order)
+		local tab = makeButton(sidebar, name, UDim2.new(1, -8, 0, 36), ZERO, colors.softWhite)
+		tab.LayoutOrder = order
+		tab.MouseButton1Click:Connect(function() showPage(name) end)
+		return tab
+	end
+
+	addTab("Movement", 1)
+	addTab("Combat", 2)
+	addTab("Utility", 3)
+	addTab("Teleport", 4)
+	addTab("Animation", 5)
+	addTab("Settings", 6)
+
+	-- CHARACTER HELPERS
+	local characterConnections = {}
+	local function onCharacterAdded(fn)
+		table.insert(characterConnections, player.CharacterAdded:Connect(fn))
+	end
+	local function getCharacter() return player.Character end
+	local function getHumanoid()
+		local c = getCharacter()
+		return c and c:FindFirstChildOfClass("Humanoid")
+	end
+	local function getRoot()
+		local c = getCharacter()
+		return c and c:FindFirstChild("HumanoidRootPart")
+	end
+
+	-- MOVEMENT PAGE
+	addSection(movementPage, "MOVEMENT SETTINGS")
+	local savedWalkSpeed, savedJumpPower = 16, 50
+	local applyCombined = false
+
+	local function applySavedMovement(humanoid)
+		if not humanoid then return end
+		humanoid.WalkSpeed = savedWalkSpeed
+		if humanoid.UseJumpPower then
+			humanoid.JumpPower = savedJumpPower
+		else
+			humanoid.JumpHeight = savedJumpPower
+		end
+	end
+
+	local speedBox = makeBox(movementPage, "Enter WalkSpeed", "16")
+	local jumpBox  = makeBox(movementPage, "Enter JumpPower / JumpHeight", "50")
+	local applyMovement = makeButton(movementPage, "Apply WalkSpeed & JumpPower", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+
+	applyMovement.MouseButton1Click:Connect(function()
+		savedWalkSpeed = math.clamp(tonumber(speedBox.Text) or 16, 1, 500)
+		savedJumpPower = math.clamp(tonumber(jumpBox.Text) or 50, 1, 500)
+		applySavedMovement(getHumanoid())
+	end)
+
+	-- FLY
+	local itsukiFlying, itsukiFlightConnection, itsukiAttachment, itsukiVelocity, itsukiOrientation = false, nil, nil, nil, nil
+	local verticalFlyInput = 0
+	local FLY_SPEEDS = {
+		{level = 1,  speed = 10,  description = "Normal"},
+		{level = 5,  speed = 30,  description = "Fast"},
+		{level = 10, speed = 90,  description = "Very Fast"},
+		{level = 15, speed = 150, description = "Faster"},
+		{level = 20, speed = 250, description = "Very Very Fast"},
+		{level = 25, speed = 380, description = "Extremely Fast"},
+		{level = 30, speed = 420, description = "Very Extremely Fast"},
+		{level = 40, speed = 600, description = "Astronomically Fast"},
+		{level = 50, speed = 850, description = "Maximum Speed"},
+	}
+	local flySpeedIndex = 1
+	local itsukiSpeed = FLY_SPEEDS[flySpeedIndex].speed
+	local speedDisplays = {}
+	local function getItsukiCharacter()
+		local c = player.Character
+		if not c then return nil, nil, nil end
+		return c, c:FindFirstChildOfClass("Humanoid"), c:FindFirstChild("HumanoidRootPart")
+	end
+
+	addSection(movementPage, "ITSUKI FLY")
+	local flyButton = makeButton(movementPage, "START FLY", UDim2.new(1, 0, 0, 42), ZERO, colors.softWhite)
+	flyButton.TextSize = 15
+	local openMiniButton = makeButton(movementPage, "Open Mini Fly UI", UDim2.new(1, 0, 0, 34), ZERO, colors.softWhite)
+
+	local speedHeader = Instance.new("Frame")
+	speedHeader.Size = UDim2.new(1, 0, 0, 32)
+	speedHeader.BackgroundTransparency = 1
+	speedHeader.Parent = movementPage
+	local speedTitle = makeLabel(speedHeader, "FLIGHT SPEED", UDim2.new(1, -38, 1, 0), ZERO, 12, colors.text)
+	local collapseSpeedButton = makeButton(speedHeader, "-", UDim2.fromOffset(30, 28), UDim2.new(1, -30, 0, 2), colors.white)
+	collapseSpeedButton.TextSize = 18
+
+	local speedControls = Instance.new("Frame")
+	speedControls.Size = UDim2.new(1, 0, 0, 38)
+	speedControls.BackgroundTransparency = 1
+	speedControls.Parent = movementPage
+
+	local decreaseSpeedButton = makeButton(speedControls, "-", UDim2.new(0.27, -3, 1, 0), UDim2.new(0, 0, 0, 0), colors.white)
+	decreaseSpeedButton.TextSize = 20
+
+	local speedDisplay = Instance.new("TextLabel")
+	speedDisplay.Size = UDim2.new(0.46, -4, 1, 0)
+	speedDisplay.Position = UDim2.new(0.27, 2, 0, 0)
+	speedDisplay.BackgroundColor3 = colors.white
+	speedDisplay.BackgroundTransparency = 0.78
+	speedDisplay.BorderSizePixel = 0
+	speedDisplay.Text = tostring(FLY_SPEEDS[flySpeedIndex].level)
+	speedDisplay.TextColor3 = colors.text
+	speedDisplay.TextSize = 16
+	speedDisplay.Font = TYPEWRITER_FONT
+	speedDisplay.Parent = speedControls
+	corner(speedDisplay, 8)
+	stroke(speedDisplay, colors.white, 1, 0.55)
+	table.insert(speedDisplays, speedDisplay)
+
+	local increaseSpeedButton = makeButton(speedControls, "+", UDim2.new(0.27, -3, 1, 0), UDim2.new(0.73, 3, 0, 0), colors.white)
+	increaseSpeedButton.TextSize = 20
+	local speedInfo = makeLabel(movementPage, "Normal | 10 studs/s", UDim2.new(1, 0, 0, 24), ZERO, 11, colors.muted)
+
+	local function updateSpeedDisplay()
+		local selected = FLY_SPEEDS[flySpeedIndex]
+		for _, display in ipairs(speedDisplays) do
+			if display and display.Parent then display.Text = tostring(selected.level) end
+		end
+		speedInfo.Text = selected.description .. " | " .. tostring(selected.speed) .. " studs/s"
+	end
+	local function changeFlySpeed(direction)
+		flySpeedIndex = math.clamp(flySpeedIndex + direction, 1, #FLY_SPEEDS)
+		itsukiSpeed = FLY_SPEEDS[flySpeedIndex].speed
+		updateSpeedDisplay()
+	end
+	increaseSpeedButton.MouseButton1Click:Connect(function() changeFlySpeed(1) end)
+	decreaseSpeedButton.MouseButton1Click:Connect(function() changeFlySpeed(-1) end)
+
+	local speedControlsExpanded = true
+	collapseSpeedButton.MouseButton1Click:Connect(function()
+		speedControlsExpanded = not speedControlsExpanded
+		speedControls.Visible = speedControlsExpanded
+		speedInfo.Visible = speedControlsExpanded
+		collapseSpeedButton.Text = speedControlsExpanded and "-" or "+"
+	end)
+
+	local flyButtons = {flyButton}
+	local function updateFlyButton()
+		for _, btn in ipairs(flyButtons) do
+			if btn and btn.Parent then btn.Text = itsukiFlying and "STOP FLY" or "START FLY" end
+		end
+	end
+
+	local function stopItsukiFlight()
+		itsukiFlying = false
+		verticalFlyInput = 0
+		if itsukiFlightConnection then itsukiFlightConnection:Disconnect() itsukiFlightConnection = nil end
+		if itsukiVelocity then itsukiVelocity:Destroy() itsukiVelocity = nil end
+		if itsukiOrientation then itsukiOrientation:Destroy() itsukiOrientation = nil end
+		if itsukiAttachment then itsukiAttachment:Destroy() itsukiAttachment = nil end
+		local _, humanoid = getItsukiCharacter()
+		if humanoid then
+			humanoid.AutoRotate = true
+			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+		updateFlyButton()
+	end
+
+	local function startItsukiFlight()
+		if itsukiFlying then stopItsukiFlight() end
+		local character, humanoid, root = getItsukiCharacter()
+		if not character or not humanoid or not root then return end
+
+		itsukiFlying = true
+		humanoid.AutoRotate = false
+		itsukiAttachment = Instance.new("Attachment")
+		itsukiAttachment.Parent = root
+		itsukiVelocity = Instance.new("LinearVelocity")
+		itsukiVelocity.Attachment0 = itsukiAttachment
+		itsukiVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
+		itsukiVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+		itsukiVelocity.ForceLimitsEnabled = false
+		itsukiVelocity.VectorVelocity = Vector3.zero
+		itsukiVelocity.Parent = root
+		itsukiOrientation = Instance.new("AlignOrientation")
+		itsukiOrientation.Attachment0 = itsukiAttachment
+		itsukiOrientation.Mode = Enum.OrientationAlignmentMode.OneAttachment
+		itsukiOrientation.MaxTorque = math.huge
+		itsukiOrientation.Responsiveness = 15
+		itsukiOrientation.Parent = root
+
+		itsukiFlightConnection = RunService.RenderStepped:Connect(function()
+			if not itsukiFlying then return end
+			local cc, ch, cr = getItsukiCharacter()
+			if not cc or not ch or not cr or cr ~= root then stopItsukiFlight() return end
+			local camera = workspace.CurrentCamera
+			if not camera then return end
+			local move = ch.MoveDirection
+			local look = camera.CFrame.LookVector
+			local direction = Vector3.new(move.X, look.Y * move.Magnitude, move.Z)
+			if verticalFlyInput ~= 0 then direction = direction + Vector3.new(0, verticalFlyInput, 0) end
+			if direction.Magnitude > 1 then direction = direction.Unit end
+			itsukiVelocity.VectorVelocity = direction * itsukiSpeed
+			if direction.Magnitude > 0.05 then
+				itsukiOrientation.CFrame = CFrame.lookAt(cr.Position, cr.Position + direction)
+			else
+				itsukiOrientation.CFrame = CFrame.new(cr.Position) * camera.CFrame.Rotation
+			end
+		end)
+		updateFlyButton()
+	end
+	flyButton.MouseButton1Click:Connect(function()
+		if itsukiFlying then stopItsukiFlight() else startItsukiFlight() end
+	end)
+	updateSpeedDisplay()
+
+	-- MINI FLY UI
+	local miniFlyWindow = nil
+	local miniDragConnection = nil
+	local miniPill, miniPillDragConnection = nil, nil
+
+	local function updateMiniButton()
+		if miniFlyWindow and miniFlyWindow.Parent then
+			openMiniButton.Text = "Mini Fly UI is open"
+			openMiniButton.TextTransparency = 0.5
+		else
+			openMiniButton.Text = "Open Mini Fly UI"
+			openMiniButton.TextTransparency = 0
+		end
+	end
+
+	local function destroyMiniFlyUI()
+		verticalFlyInput = 0
+		if miniDragConnection then miniDragConnection:Disconnect() miniDragConnection = nil end
+		if miniPillDragConnection then miniPillDragConnection:Disconnect() miniPillDragConnection = nil end
+		if miniPill then miniPill:Destroy() miniPill = nil end
+		if miniFlyWindow then miniFlyWindow:Destroy() miniFlyWindow = nil end
+		updateMiniButton()
+	end
+
+	local function createMiniFlyUI()
+		if miniFlyWindow and miniFlyWindow.Parent then return end
+		local miniWin = Instance.new("Frame")
+		miniFlyWindow = miniWin
+		miniWin.Name = "ItsukiMini"
+		miniWin.Size = UDim2.fromOffset(200, 120)
+		miniWin.Position = UDim2.new(0.5, -100, 0.5, -60)
+		miniWin.BackgroundColor3 = colors.white
+		miniWin.BackgroundTransparency = 0.15
+		miniWin.BorderSizePixel = 0
+		miniWin.ZIndex = 10
+		miniWin.Parent = gui
+		corner(miniWin, 10)
+		stroke(miniWin, colors.white, 2, 0)
+		applyDecor(miniWin, 9)
+
+		local miniHeader = Instance.new("Frame")
+		miniHeader.Size = UDim2.new(1, 0, 0, 24)
+		miniHeader.BackgroundColor3 = colors.white
+		miniHeader.BackgroundTransparency = 0.5
+		miniHeader.BorderSizePixel = 0
+		miniHeader.ZIndex = 11
+		miniHeader.Parent = miniWin
+		corner(miniHeader, 10)
+		makeLabel(miniHeader, "Itsuki", UDim2.new(1, -60, 1, 0), UDim2.fromOffset(10, 0), 12, colors.text).TextXAlignment = Enum.TextXAlignment.Center
+
+		local miniMin = makeButton(miniHeader, "-", UDim2.fromOffset(24, 24), UDim2.new(1, -52, 0, 0), colors.softWhite)
+		miniMin.TextSize = 16
+		miniMin.ZIndex = 12
+		miniMin.MouseButton1Click:Connect(function()
+			verticalFlyInput = 0
+			miniWin.Visible = false
+			if not miniPill or not miniPill.Parent then
+				miniPill = Instance.new("TextButton")
+				miniPill.Size = UDim2.fromOffset(90, 30)
+				miniPill.Position = UDim2.new(0, miniWin.AbsolutePosition.X + 55, 0, miniWin.AbsolutePosition.Y)
+				miniPill.BackgroundColor3 = colors.white
+				miniPill.BackgroundTransparency = 0.2
+				miniPill.Text = "Fly"
+				miniPill.Font = TYPEWRITER_FONT
+				miniPill.TextSize = 14
+				miniPill.TextColor3 = colors.text
+				miniPill.AutoButtonColor = false
+				miniPill.ZIndex = 10
+				miniPill.Parent = gui
+				corner(miniPill, 15)
+				stroke(miniPill, colors.white, 1.5, 0)
+
+				local pDrag, pInput, pStart, pPos, pMoved = false, nil, nil, nil, false
+				miniPill.InputBegan:Connect(function(input)
+					if input.UserInputType == Enum.UserInputType.MouseButton1
+						or input.UserInputType == Enum.UserInputType.Touch then
+						pDrag = true pMoved = false pStart = input.Position pPos = miniPill.Position
+						input.Changed:Connect(function()
+							if input.UserInputState == Enum.UserInputState.End then pDrag = false end
+						end)
+					end
+				end)
+				miniPill.InputChanged:Connect(function(input)
+					if input.UserInputType == Enum.UserInputType.MouseMovement
+						or input.UserInputType == Enum.UserInputType.Touch then
+						pInput = input
+					end
+				end)
+				miniPillDragConnection = UserInputService.InputChanged:Connect(function(input)
+					if pDrag and input == pInput then
+						local d = input.Position - pStart
+						if d.Magnitude > 6 then pMoved = true end
+						if pMoved then
+							miniPill.Position = UDim2.new(
+								pPos.X.Scale, pPos.X.Offset + d.X,
+								pPos.Y.Scale, pPos.Y.Offset + d.Y
+							)
+						end
+					end
+				end)
+				miniPill.MouseButton1Click:Connect(function()
+					if pMoved then return end
+					miniWin.Visible = true
+					miniPill.Visible = false
+				end)
+			end
+			miniPill.Visible = true
+		end)
+
+		local miniClose = makeButton(miniHeader, "X", UDim2.fromOffset(24, 24), UDim2.new(1, -24, 0, 0), colors.red)
+		miniClose.TextSize = 14
+		miniClose.ZIndex = 12
+		miniClose.MouseButton1Click:Connect(destroyMiniFlyUI)
+
+		local mDragging, mDragInput, mDragStart, mStartPos
+		miniHeader.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch then
+				mDragging = true
+				mDragStart = input.Position
+				mStartPos = miniWin.Position
+				input.Changed:Connect(function()
+					if input.UserInputState == Enum.UserInputState.End then mDragging = false end
+				end)
+			end
+		end)
+		miniHeader.InputChanged:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseMovement
+				or input.UserInputType == Enum.UserInputType.Touch then
+				mDragInput = input
+			end
+		end)
+		miniDragConnection = UserInputService.InputChanged:Connect(function(input)
+			if mDragging and input == mDragInput then
+				local delta = input.Position - mDragStart
+				miniWin.Position = UDim2.new(
+					mStartPos.X.Scale, mStartPos.X.Offset + delta.X,
+					mStartPos.Y.Scale, mStartPos.Y.Offset + delta.Y
+				)
+			end
+		end)
+
+		local mFlyBtn = makeButton(miniWin, "FLY", UDim2.new(0.4, -5, 0, 34), UDim2.fromOffset(10, 35), colors.softWhite)
+		mFlyBtn.ZIndex = 11
+		mFlyBtn.TextSize = 14
+		table.insert(flyButtons, mFlyBtn)
+		mFlyBtn.MouseButton1Click:Connect(function()
+			if itsukiFlying then stopItsukiFlight() else startItsukiFlight() end
+		end)
+
+		local upBtn = makeButton(miniWin, "UP", UDim2.new(0.25, -5, 0, 34), UDim2.fromOffset(10, 75), colors.white)
+		upBtn.ZIndex = 11
+		upBtn.MouseButton1Down:Connect(function() verticalFlyInput = 1 end)
+		upBtn.MouseButton1Up:Connect(function() verticalFlyInput = 0 end)
+		upBtn.MouseLeave:Connect(function() verticalFlyInput = 0 end)
+
+		local downBtn = makeButton(miniWin, "DOWN", UDim2.new(0.25, -5, 0, 34), UDim2.new(0.25, 5, 0, 75), colors.white)
+		downBtn.ZIndex = 11
+		downBtn.MouseButton1Down:Connect(function() verticalFlyInput = -1 end)
+		downBtn.MouseButton1Up:Connect(function() verticalFlyInput = 0 end)
+		downBtn.MouseLeave:Connect(function() verticalFlyInput = 0 end)
+
+		local mMinusBtn = makeButton(miniWin, "-", UDim2.new(0.2, -2, 0, 34), UDim2.new(0.5, 0, 0, 75), colors.white)
+		mMinusBtn.ZIndex = 11
+		mMinusBtn.TextSize = 18
+		mMinusBtn.MouseButton1Click:Connect(function() changeFlySpeed(-1) end)
+
+		local mPlusBtn = makeButton(miniWin, "+", UDim2.new(0.2, -2, 0, 34), UDim2.new(0.8, 0, 0, 75), colors.white)
+		mPlusBtn.ZIndex = 11
+		mPlusBtn.TextSize = 18
+		mPlusBtn.MouseButton1Click:Connect(function() changeFlySpeed(1) end)
+
+		local mSpeedDisplay = Instance.new("TextLabel")
+		mSpeedDisplay.Size = UDim2.new(0.2, -2, 0, 34)
+		mSpeedDisplay.Position = UDim2.new(0.5, 0, 0, 35)
+		mSpeedDisplay.BackgroundColor3 = colors.white
+		mSpeedDisplay.BackgroundTransparency = 0.5
+		mSpeedDisplay.BorderSizePixel = 0
+		mSpeedDisplay.Text = tostring(FLY_SPEEDS[flySpeedIndex].level)
+		mSpeedDisplay.TextColor3 = colors.text
+		mSpeedDisplay.TextSize = 14
+		mSpeedDisplay.Font = TYPEWRITER_FONT
+		mSpeedDisplay.ZIndex = 11
+		mSpeedDisplay.Parent = miniWin
+		corner(mSpeedDisplay, 8)
+		stroke(mSpeedDisplay, colors.white, 1, 0.5)
+		table.insert(speedDisplays, mSpeedDisplay)
+		updateMiniButton()
+	end
+	openMiniButton.MouseButton1Click:Connect(createMiniFlyUI)
+
+	-- INFINITE JUMP & NOCLIP
+	local infiniteJump = false
+	local infiniteJumpButton = makeButton(movementPage, "Infinite Jump: OFF", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+	infiniteJumpButton.MouseButton1Click:Connect(function()
+		infiniteJump = not infiniteJump
+		infiniteJumpButton.Text = infiniteJump and "Infinite Jump: ON" or "Infinite Jump: OFF"
+	end)
+	UserInputService.JumpRequest:Connect(function()
+		if infiniteJump then
+			local humanoid = getHumanoid()
+			if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end
+		end
+	end)
+
+	local noclipEnabled = false
+	local noclipConnection
+	local originalCollisions = {}
+	local function restoreCollisions()
+		for part, originalValue in pairs(originalCollisions) do
+			if part and part.Parent then part.CanCollide = originalValue end
+		end
+		table.clear(originalCollisions)
+	end
+	local noclipButton = makeButton(movementPage, "Noclip: OFF", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+	noclipButton.MouseButton1Click:Connect(function()
+		noclipEnabled = not noclipEnabled
+		noclipButton.Text = noclipEnabled and "Noclip: ON" or "Noclip: OFF"
+		if noclipConnection then noclipConnection:Disconnect() noclipConnection = nil end
+		if noclipEnabled then
+			noclipConnection = RunService.Stepped:Connect(function()
+				local c = getCharacter()
+				if not c then return end
+				for _, item in ipairs(c:GetDescendants()) do
+					if item:IsA("BasePart") then
+						if originalCollisions[item] == nil then originalCollisions[item] = item.CanCollide end
+						item.CanCollide = false
+					end
+				end
+			end)
+		else
+			restoreCollisions()
+		end
+	end)
+
+	-- COMBAT PAGE
+	addSection(combatPage, "AIMBOT")
+	local aimbotEnabled, aimbotCircleVisible, aimbotConnection = false, false, nil
+	local currentTarget = nil
+	local aimbotFOV = 120
+
+	local aimbotBtn = makeButton(combatPage, "Aimbot: OFF", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+	local aimbotCircleBtn = makeButton(combatPage, "Aim Circle: OFF", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+	local fovBox = makeBox(combatPage, "FOV Size (Default 120)", "120")
+
+	local aimCircle = Instance.new("Frame")
+	aimCircle.Size = UDim2.fromOffset(120, 120)
+	aimCircle.Position = UDim2.new(0.5, -60, 0.5, -60)
+	aimCircle.BackgroundTransparency = 1
+	aimCircle.Visible = false
+	aimCircle.ZIndex = 1000
+	aimCircle.Parent = gui
+	corner(aimCircle, 999)
+	stroke(aimCircle, colors.white, 2, 0.5)
+
+	fovBox.FocusLost:Connect(function()
+		local val = tonumber(fovBox.Text)
+		if val and val > 10 then
+			aimbotFOV = val
+			aimCircle.Size = UDim2.fromOffset(val, val)
+			aimCircle.Position = UDim2.new(0.5, -val/2, 0.5, -val/2)
+		else
+			fovBox.Text = tostring(aimbotFOV)
+		end
+	end)
+
+	aimbotCircleBtn.MouseButton1Click:Connect(function()
+		aimbotCircleVisible = not aimbotCircleVisible
+		aimCircle.Visible = aimbotCircleVisible
+		aimbotCircleBtn.Text = aimbotCircleVisible and "Aim Circle: ON" or "Aim Circle: OFF"
+	end)
+
+	local function getClosestPlayerInCircle()
+		if currentTarget and currentTarget.Parent then
+			local h = currentTarget.Parent:FindFirstChildOfClass("Humanoid")
+			if h and h.Health > 0 then
+				local cam = workspace.CurrentCamera
+				local _, onScreen = cam:WorldToViewportPoint(currentTarget.Position)
+				if onScreen then return currentTarget end
+			end
+		end
+		local camera = workspace.CurrentCamera
+		local closest, shortestDist = nil, math.huge
+		local screenCenter = Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
+		local circleRadius = aimbotFOV / 2
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= player and p.Character then
+				local head = p.Character:FindFirstChild("Head")
+				if head then
+					local screenPos, onScreen = camera:WorldToViewportPoint(head.Position)
+					if onScreen then
+						local dist = (Vector2.new(screenPos.X, screenPos.Y) - screenCenter).Magnitude
+						if dist < circleRadius and dist < shortestDist then
+							local rp = RaycastParams.new()
+							rp.FilterType = Enum.RaycastFilterType.Exclude
+							rp.FilterDescendantsInstances = {player.Character, aimCircle}
+							local rr = workspace:Raycast(camera.CFrame.Position, (head.Position - camera.CFrame.Position), rp)
+							if (rr and rr.Instance:IsDescendantOf(p.Character)) or not rr then
+								shortestDist = dist
+								closest = head
+							end
+						end
+					end
+				end
+			end
+		end
+		return closest
+	end
+
+	aimbotBtn.MouseButton1Click:Connect(function()
+		aimbotEnabled = not aimbotEnabled
+		aimbotBtn.Text = aimbotEnabled and "Aimbot: ON" or "Aimbot: OFF"
+		if aimbotEnabled then
+			aimbotConnection = RunService.RenderStepped:Connect(function()
+				local t = getClosestPlayerInCircle()
+				currentTarget = t
+				if t then
+					local cam = workspace.CurrentCamera
+					cam.CFrame = cam.CFrame:Lerp(CFrame.new(cam.CFrame.Position, t.Position), 0.4)
+				end
+			end)
+		else
+			if aimbotConnection then aimbotConnection:Disconnect() aimbotConnection = nil end
+			currentTarget = nil
+		end
+	end)
+
+	-- ESP EDITOR (Claude's Layout + Fixed Avatar)
+	do
+	local espOn = {Name = false, Health = false, Body = false}
+	local espColor = Color3.fromRGB(255, 255, 255)
+	local espObjects = {}
+	local refreshPreview = function() end
+
+	addSection(combatPage, "ESP EDITOR")
+	local editor = Instance.new("Frame")
+	editor.Name = "ESPEditor"
+	editor.Size = UDim2.new(1, 0, 0, 172)
+	editor.BackgroundColor3 = colors.white
+	editor.BackgroundTransparency = 0.86
+	editor.BorderSizePixel = 0
+	editor.Parent = combatPage
+	corner(editor, 8)
+	stroke(editor, colors.white, 1, 0.72)
+
+	local left = Instance.new("Frame")
+	left.BackgroundTransparency = 1
+	left.Position = UDim2.fromOffset(6, 6)
+	left.Size = UDim2.new(0, 108, 1, -12)
+	left.Parent = editor
+
+	local function makeToggle(label, key, y)
+		local btn = makeButton(left, label .. ": OFF", UDim2.new(1, 0, 0, 32), UDim2.fromOffset(0, y), colors.softWhite)
+		btn.TextSize = 11
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 12)
+		pad.Parent = btn
+		local dot = Instance.new("Frame")
+		dot.Size = UDim2.fromOffset(8, 8)
+		dot.Position = UDim2.new(0, -8, 0.5, -4)
+		dot.BackgroundColor3 = Color3.fromRGB(120, 120, 120)
+		dot.BorderSizePixel = 0
+		dot.Parent = btn
+		corner(dot, 4)
+		btn.MouseButton1Click:Connect(function()
+			espOn[key] = not espOn[key]
+			btn.Text = label .. (espOn[key] and ": ON" or ": OFF")
+			dot.BackgroundColor3 = espOn[key] and Color3.fromRGB(90, 210, 120) or Color3.fromRGB(120, 120, 120)
+			refreshPreview()
+		end)
+		return btn
+	end
+	makeToggle("Name ESP", "Name", 0)
+	makeToggle("Health ESP", "Health", 38)
+	makeToggle("Body ESP", "Body", 76)
+
+	makeLabel(left, "ACCENT COLOR", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 116), 10, colors.muted)
+	local shades = {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(235, 235, 237),
+		Color3.fromRGB(210, 210, 214),
+		Color3.fromRGB(185, 185, 191),
+	}
+	local swatchStrokes = {}
+	for i, shade in ipairs(shades) do
+		local sw = Instance.new("TextButton")
+		sw.Text = ""
+		sw.AutoButtonColor = false
+		sw.Size = UDim2.fromOffset(22, 22)
+		sw.Position = UDim2.fromOffset((i - 1) * 26, 134)
+		sw.BackgroundColor3 = shade
+		sw.BorderSizePixel = 0
+		sw.Parent = left
+		corner(sw, 6)
+		swatchStrokes[i] = stroke(sw, Color3.fromRGB(110, 110, 115), 1, 0.55)
+		sw.MouseButton1Click:Connect(function()
+			espColor = shade
+			for j, st in ipairs(swatchStrokes) do
+				st.Transparency = (j == i) and 0 or 0.55
+				st.Thickness = (j == i) and 2 or 1
+			end
+			refreshPreview()
+		end)
+	end
+	swatchStrokes[1].Transparency = 0
+	swatchStrokes[1].Thickness = 2
+
+	local preview = Instance.new("Frame")
+	preview.Position = UDim2.new(0, 120, 0, 6)
+	preview.Size = UDim2.new(1, -126, 1, -12)
+	preview.BackgroundColor3 = Color3.fromRGB(35, 35, 40)
+	preview.BackgroundTransparency = 0.25
+	preview.BorderSizePixel = 0
+	preview.ClipsDescendants = true
+	preview.Parent = editor
+	corner(preview, 8)
+	stroke(preview, colors.white, 1, 0.6)
+
+	local viewport = Instance.new("ViewportFrame")
+	viewport.Size = UDim2.fromScale(1, 1)
+	viewport.BackgroundTransparency = 1
+	viewport.Ambient = Color3.fromRGB(170, 170, 175)
+	viewport.LightColor = Color3.fromRGB(255, 255, 255)
+	viewport.LightDirection = Vector3.new(0.3, -0.6, 0.7)
+	viewport.Parent = preview
+	local vpCamera = Instance.new("Camera")
+	vpCamera.FieldOfView = 40
+	vpCamera.Parent = viewport
+	viewport.CurrentCamera = vpCamera
+
+	local boxFrame = Instance.new("Frame")
+	boxFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	boxFrame.Position = UDim2.fromScale(0.5, 0.5)
+	boxFrame.Size = UDim2.fromScale(0.7, 0.74)
+	boxFrame.BackgroundTransparency = 1
+	boxFrame.Visible = false
+	boxFrame.ZIndex = 3
+	boxFrame.Parent = preview
+	local boxStroke = stroke(boxFrame, espColor, 1.5, 0)
+
+	local nameLabel = makeLabel(preview, player.DisplayName, UDim2.new(1, 0, 0, 14), UDim2.new(0.5, 0, 0.13, -1), 11, espColor)
+	nameLabel.AnchorPoint = Vector2.new(0.5, 1)
+	nameLabel.TextXAlignment = Enum.TextXAlignment.Center
+	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	nameLabel.Visible = false
+	nameLabel.ZIndex = 3
+
+	local hpBg = Instance.new("Frame")
+	hpBg.Size = UDim2.new(0, 4, 0.74, 0)
+	hpBg.Position = UDim2.new(0.13, -6, 0.13, 0)
+	hpBg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	hpBg.BackgroundTransparency = 0.3
+	hpBg.BorderSizePixel = 0
+	hpBg.Visible = false
+	hpBg.ZIndex = 3
+	hpBg.Parent = preview
+	corner(hpBg, 2)
+	local hpFill = Instance.new("Frame")
+	hpFill.AnchorPoint = Vector2.new(0, 1)
+	hpFill.Position = UDim2.new(0, 0, 1, 0)
+	hpFill.Size = UDim2.new(1, 0, 0.75, 0)
+	hpFill.BackgroundColor3 = Color3.fromRGB(110, 215, 120)
+	hpFill.BorderSizePixel = 0
+	hpFill.ZIndex = 4
+	hpFill.Parent = hpBg
+	corner(hpFill, 2)
+
+	local hint = makeLabel(preview, "Toggle an ESP to see it here", UDim2.new(1, -8, 0, 30), UDim2.new(0, 4, 1, -34), 9, Color3.fromRGB(200, 200, 205))
+	hint.TextXAlignment = Enum.TextXAlignment.Center
+	hint.TextWrapped = true
+	hint.ZIndex = 3
+
+	local function layoutOverlays(bw, bh)
+		boxFrame.Size = UDim2.fromScale(bw, bh)
+		local top = 0.5 - bh / 2
+		local leftEdge = 0.5 - bw / 2
+		nameLabel.Position = UDim2.new(0.5, 0, top, -1)
+		hpBg.Position = UDim2.new(leftEdge, -6, top, 0)
+		hpBg.Size = UDim2.new(0, 4, bh, 0)
+	end
+
+	refreshPreview = function()
+		boxFrame.Visible = espOn.Body
+		nameLabel.Visible = espOn.Name
+		hpBg.Visible = espOn.Health
+		hint.Visible = not (espOn.Name or espOn.Health or espOn.Body)
+		boxStroke.Color = espColor
+		nameLabel.TextColor3 = espColor
+	end
+	refreshPreview()
+
+	local previewModel = nil
+	local function buildPreview()
+		if previewModel then previewModel:Destroy() end
+		task.spawn(function()
+			local success, model = pcall(function()
+				return Players:GetCharacterAppearanceAsync(player.UserId)
+			end)
+			if success and model then
+				model.Parent = viewport
+				model:PivotTo(CFrame.new(0, 0, 0) * CFrame.Angles(0, math.rad(180), 0))
+				for _, v in ipairs(model:GetDescendants()) do
+					if v:IsA("BasePart") then
+						v.Anchored = true
+						v.CanCollide = false
+					end
+				end
+				local cf, size = model:GetBoundingBox()
+				local visH = size.Y / 0.72
+				local dist = (visH / 2) / math.tan(math.rad(vpCamera.FieldOfView / 2))
+				vpCamera.CFrame = CFrame.lookAt(cf.Position + Vector3.new(0, 0, -dist), cf.Position)
+				local ab = preview.AbsoluteSize
+				local aspect = (ab.X > 0 and ab.Y > 0) and (ab.X / ab.Y) or 0.6
+				local bw = math.clamp(size.X / (visH * aspect) + 0.04, 0.3, 0.8)
+				layoutOverlays(bw, 0.74)
+				previewModel = model
+			end
+		end)
+	end
+
+	local rebuildPending = false
+	local function scheduleRebuild(delayTime)
+		if rebuildPending then return end
+		rebuildPending = true
+		task.delay(delayTime or 0.7, function()
+			rebuildPending = false
+			pcall(buildPreview)
+		end)
+	end
+
+	player.CharacterAdded:Connect(function(char)
+		scheduleRebuild(1.5)
+	end)
+	if player.Character then
+		scheduleRebuild(0.3)
+	end
+	preview:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() scheduleRebuild(0.2) end)
+
+	local function destroyESP(p)
+		local o = espObjects[p]
+		if o then
+			o.gui:Destroy()
+			espObjects[p] = nil
+		end
+	end
+
+	local function createESP(root)
+		local g = Instance.new("BillboardGui")
+		g.Name = "ItsukiESP"
+		g.AlwaysOnTop = true
+		g.Size = UDim2.fromScale(4.5, 6)
+		g.Adornee = root
+		g.Parent = root
+
+		local box = Instance.new("Frame")
+		box.Size = UDim2.fromScale(1, 1)
+		box.BackgroundTransparency = 1
+		box.BorderSizePixel = 0
+		box.Parent = g
+		local bStroke = stroke(box, espColor, 1.5, 0)
+
+		local nm = Instance.new("TextLabel")
+		nm.AnchorPoint = Vector2.new(0.5, 1)
+		nm.Position = UDim2.new(0.5, 0, 0, -2)
+		nm.Size = UDim2.new(2, 0, 0, 16)
+		nm.BackgroundTransparency = 1
+		nm.Font = TYPEWRITER_FONT
+		nm.TextSize = 13
+		nm.TextColor3 = espColor
+		nm.TextStrokeTransparency = 0.5
+		nm.Parent = g
+
+		local bg = Instance.new("Frame")
+		bg.Position = UDim2.new(0, -6, 0, 0)
+		bg.Size = UDim2.new(0, 4, 1, 0)
+		bg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		bg.BackgroundTransparency = 0.3
+		bg.BorderSizePixel = 0
+		bg.Parent = g
+		local fill = Instance.new("Frame")
+		fill.AnchorPoint = Vector2.new(0, 1)
+		fill.Position = UDim2.new(0, 0, 1, 0)
+		fill.Size = UDim2.new(1, 0, 1, 0)
+		fill.BorderSizePixel = 0
+		fill.Parent = bg
+
+		return {gui = g, root = root, box = box, boxStroke = bStroke, name = nm, hpBg = bg, hpFill = fill}
+	end
+
+	local espConn = RunService.RenderStepped:Connect(function()
+		if not (espOn.Name or espOn.Health or espOn.Body) then
+			for p in pairs(espObjects) do destroyESP(p) end
+			return
+		end
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= player then
+				local char = p.Character
+				local root = char and char:FindFirstChild("HumanoidRootPart")
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				if root and hum and hum.Health > 0 then
+					local o = espObjects[p]
+					if o and o.root ~= root then destroyESP(p) o = nil end
+					if not o then
+						o = createESP(root)
+						espObjects[p] = o
+					end
+					o.box.Visible = espOn.Body
+					o.boxStroke.Color = espColor
+					o.name.Visible = espOn.Name
+					o.name.TextColor3 = espColor
+					o.name.Text = p.DisplayName
+					o.hpBg.Visible = espOn.Health
+					local ratio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+					o.hpFill.Size = UDim2.new(1, 0, ratio, 0)
+					o.hpFill.BackgroundColor3 = Color3.fromRGB(255, 80, 80):Lerp(Color3.fromRGB(110, 215, 120), ratio)
+				else
+					destroyESP(p)
+				end
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(destroyESP)
+
+	gui.Destroying:Connect(function()
+		espConn:Disconnect()
+		for p in pairs(espObjects) do destroyESP(p) end
+		if previewModel then previewModel:Destroy() end
+	end)
+	end
+
+	-- KILL AURA
+	addSection(combatPage, "KILL AURA")
+	local killAuraEnabled = false
+	local killAuraRadius = 50
+	local killAuraScope = "Both"
+	local killAuraDelay = 0.15
+	local killAuraConnection = nil
+	local lastAuraAttack = 0
+
+	local killAuraBtn = makeButton(combatPage, "Kill Aura: OFF", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+	
+	local function getEquippedTool()
+		local character = player.Character
+		if not character then return nil end
+		for _, obj in ipairs(character:GetChildren()) do
+			if obj:IsA("Tool") then return obj end
+		end
+		return nil
+	end
+
+	local function auraStrike()
+		local character = player.Character
+		local myRoot = character and (character:FindFirstChild("HumanoidRootPart") or character.PrimaryPart)
+		if not myRoot then return end
+		local tool = getEquippedTool()
+		local nearest, nearestDist = nil, math.huge
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+				local d = (p.Character.HumanoidRootPart.Position - myRoot.Position).Magnitude
+				if d <= killAuraRadius and d < nearestDist then nearestDist = d nearest = p.Character end
+			end
+		end
+		if not nearest then return end
+		local targetRoot = nearest:FindFirstChild("HumanoidRootPart")
+		
+		myRoot.CFrame = CFrame.new(myRoot.Position, targetRoot.Position)
+		
+		if tool and tool:FindFirstChild("Handle") then
+			pcall(function() tool:Activate() end)
+			task.delay(0.1, function() pcall(function() tool:Deactivate() end) end)
+			if firetouchinterest then
+				pcall(function() firetouchinterest(tool.Handle, targetRoot, 0) end)
+				task.defer(function() pcall(function() firetouchinterest(tool.Handle, targetRoot, 1) end) end)
+			end
+		else
+			if firetouchinterest then
+				pcall(function() firetouchinterest(myRoot, targetRoot, 0) end)
+				task.defer(function() pcall(function() firetouchinterest(myRoot, targetRoot, 1) end) end)
+			end
+		end
+	end
+
+	killAuraBtn.MouseButton1Click:Connect(function()
+		killAuraEnabled = not killAuraEnabled
+		killAuraBtn.Text = killAuraEnabled and "Kill Aura: ON" or "Kill Aura: OFF"
+		if killAuraEnabled then
+			killAuraConnection = RunService.Heartbeat:Connect(function()
+				local now = os.clock()
+				if now - lastAuraAttack < killAuraDelay then return end
+				lastAuraAttack = now
+				pcall(auraStrike)
+			end)
+		else
+			if killAuraConnection then killAuraConnection:Disconnect() killAuraConnection = nil end
+		end
+	end)
+
+	-- HITBOX
+	addSection(combatPage, "HITBOX EXPANDER")
+	local hitboxEnabled = false
+	local hitboxSize = 10
+	local hitboxLoop = nil
+
+	local hitboxBtn = makeButton(combatPage, "Hitbox Expander: OFF", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+	local hitboxSlider = makeSlider(combatPage, "Hitbox Size", 1, 50, 10, "studs")
+	hitboxSlider.OnChanged = function(value) hitboxSize = value end
+
+	hitboxBtn.MouseButton1Click:Connect(function()
+		hitboxEnabled = not hitboxEnabled
+		hitboxBtn.Text = hitboxEnabled and "Hitbox Expander: ON" or "Hitbox Expander: OFF"
+		if hitboxEnabled then
+			hitboxLoop = RunService.Heartbeat:Connect(function()
+				for _, p in ipairs(Players:GetPlayers()) do
+					if p ~= player and p.Character then
+						local root = p.Character:FindFirstChild("HumanoidRootPart")
+						if root then root.Size = Vector3.new(hitboxSize, hitboxSize, hitboxSize) end
+					end
+				end
+			end)
+		else
+			if hitboxLoop then hitboxLoop:Disconnect() hitboxLoop = nil end
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= player and p.Character then
+					local root = p.Character:FindFirstChild("HumanoidRootPart")
+					if root then root.Size = Vector3.new(2, 2, 1) end
+				end
+			end
+		end
+	end)
+
+	-- UTILITY PAGE
+	addSection(utilityPage, "CAMERA UTILS")
+	local freecamEnabled = false
+	local freecamConnection, freecamMouseConn, freecamTouchConn, freecamKeyDownConn, freecamKeyUpConn
+	local originalCameraType = Enum.CameraType.Custom
+	local freecamKeys = {W=false, A=false, S=false, D=false, Space=false, Shift=false}
+	local freecamSpeed = 50
+	local mobileCamMove = Vector3.zero
+	local mobileCamFrame = nil
+
+	local freecamBtn = makeButton(utilityPage, "Freecam: OFF", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+	freecamBtn.MouseButton1Click:Connect(function()
+		freecamEnabled = not freecamEnabled
+		freecamBtn.Text = freecamEnabled and "Freecam: ON" or "Freecam: OFF"
+		if freecamEnabled then
+			originalCameraType = workspace.CurrentCamera.CameraType
+			workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
+			local rotX, rotY = 0, 0
+			if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+				mobileCamFrame = Instance.new("Frame")
+				mobileCamFrame.Size = UDim2.fromOffset(150, 150)
+				mobileCamFrame.Position = UDim2.new(0, 20, 1, -170)
+				mobileCamFrame.BackgroundTransparency = 1
+				mobileCamFrame.Parent = gui
+				local btnSize = UDim2.fromOffset(40,40)
+				local up = makeButton(mobileCamFrame, "^", btnSize, UDim2.fromOffset(55,0), colors.softWhite)
+				up.MouseButton1Down:Connect(function() mobileCamMove = Vector3.new(0,0,-1) end)
+				up.MouseButton1Up:Connect(function() mobileCamMove = Vector3.zero end)
+				local dn = makeButton(mobileCamFrame, "v", btnSize, UDim2.fromOffset(55,110), colors.softWhite)
+				dn.MouseButton1Down:Connect(function() mobileCamMove = Vector3.new(0,0,1) end)
+				dn.MouseButton1Up:Connect(function() mobileCamMove = Vector3.zero end)
+				local lf = makeButton(mobileCamFrame, "<", btnSize, UDim2.fromOffset(0,55), colors.softWhite)
+				lf.MouseButton1Down:Connect(function() mobileCamMove = Vector3.new(-1,0,0) end)
+				lf.MouseButton1Up:Connect(function() mobileCamMove = Vector3.zero end)
+				local rt = makeButton(mobileCamFrame, ">", btnSize, UDim2.fromOffset(110,55), colors.softWhite)
+				rt.MouseButton1Down:Connect(function() mobileCamMove = Vector3.new(1,0,0) end)
+				rt.MouseButton1Up:Connect(function() mobileCamMove = Vector3.zero end)
+			else
+				freecamKeyDownConn = UserInputService.InputBegan:Connect(function(input, gpe)
+					if not gpe and freecamEnabled then
+						if input.KeyCode == Enum.KeyCode.W then freecamKeys.W = true end
+						if input.KeyCode == Enum.KeyCode.A then freecamKeys.A = true end
+						if input.KeyCode == Enum.KeyCode.S then freecamKeys.S = true end
+						if input.KeyCode == Enum.KeyCode.D then freecamKeys.D = true end
+						if input.KeyCode == Enum.KeyCode.Space then freecamKeys.Space = true end
+						if input.KeyCode == Enum.KeyCode.LeftShift then freecamKeys.Shift = true end
+					end
+				end)
+				freecamKeyUpConn = UserInputService.InputEnded:Connect(function(input)
+					if input.KeyCode == Enum.KeyCode.W then freecamKeys.W = false end
+					if input.KeyCode == Enum.KeyCode.A then freecamKeys.A = false end
+					if input.KeyCode == Enum.KeyCode.S then freecamKeys.S = false end
+					if input.KeyCode == Enum.KeyCode.D then freecamKeys.D = false end
+					if input.KeyCode == Enum.KeyCode.Space then freecamKeys.Space = false end
+					if input.KeyCode == Enum.KeyCode.LeftShift then freecamKeys.Shift = false end
+				end)
+			end
+
+			freecamMouseConn = UserInputService.InputChanged:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.MouseMovement and freecamEnabled then
+					rotX = rotX - input.Delta.X * 0.4
+					rotY = math.clamp(rotY - input.Delta.Y * 0.4, -90, 90)
+				end
+			end)
+			freecamTouchConn = UserInputService.TouchMoved:Connect(function(touch, gpe)
+				if freecamEnabled and not gpe then
+					rotX = rotX - touch.Delta.X * 0.4
+					rotY = math.clamp(rotY - touch.Delta.Y * 0.4, -90, 90)
+				end
+			end)
+			freecamConnection = RunService.RenderStepped:Connect(function(dt)
+				if not freecamEnabled then return end
+				local cam = workspace.CurrentCamera
+				local cf = CFrame.new(cam.CFrame.Position) * CFrame.Angles(0, math.rad(rotX), 0) * CFrame.Angles(math.rad(rotY), 0, 0)
+				cam.CFrame = cf
+				local moveDir = Vector3.zero
+				if freecamKeys.W then moveDir = moveDir + cam.CFrame.LookVector end
+				if freecamKeys.S then moveDir = moveDir - cam.CFrame.LookVector end
+				if freecamKeys.A then moveDir = moveDir - cam.CFrame.RightVector end
+				if freecamKeys.D then moveDir = moveDir + cam.CFrame.RightVector end
+				if freecamKeys.Space then moveDir = moveDir + Vector3.new(0,1,0) end
+				if freecamKeys.Shift then moveDir = moveDir - Vector3.new(0,1,0) end
+				if mobileCamMove.Magnitude > 0 then moveDir = cam.CFrame:VectorToWorldSpace(mobileCamMove) end
+				cam.CFrame = cam.CFrame + (moveDir * freecamSpeed * dt)
+			end)
+		else
+			if freecamConnection then freecamConnection:Disconnect() freecamConnection = nil end
+			if freecamMouseConn then freecamMouseConn:Disconnect() freecamMouseConn = nil end
+			if freecamTouchConn then freecamTouchConn:Disconnect() freecamTouchConn = nil end
+			if freecamKeyDownConn then freecamKeyDownConn:Disconnect() freecamKeyDownConn = nil end
+			if freecamKeyUpConn then freecamKeyUpConn:Disconnect() freecamKeyUpConn = nil end
+			for k in pairs(freecamKeys) do freecamKeys[k] = false end
+			mobileCamMove = Vector3.zero
+			if mobileCamFrame then mobileCamFrame:Destroy() mobileCamFrame = nil end
+			workspace.CurrentCamera.CameraType = originalCameraType
+		end
+	end)
+
+	do
+		local zoomUnlockBtn = makeButton(utilityPage, "Zoom Unlocker: OFF", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+		local zoomActive = false
+		zoomUnlockBtn.MouseButton1Click:Connect(function()
+			zoomActive = not zoomActive
+			zoomUnlockBtn.Text = zoomActive and "Zoom Unlocker: ON" or "Zoom Unlocker: OFF"
+			player.CameraMaxZoomDistance = zoomActive and 10000 or 128
+		end)
+	end
+
+	-- SPECTATE
+	do
+		addSection(utilityPage, "SPECTATE PLAYER")
+		local spectateList = Instance.new("Frame")
+		spectateList.Size = UDim2.new(1, 0, 0, 0)
+		spectateList.AutomaticSize = Enum.AutomaticSize.Y
+		spectateList.BackgroundTransparency = 1
+		spectateList.Parent = utilityPage
+		local spectateLayout = Instance.new("UIListLayout")
+		spectateLayout.Padding = UDim.new(0, 6)
+		spectateLayout.Parent = spectateList
+		local currentSpectateTarget = nil
+
+		local function refreshSpectateList()
+			for _, child in ipairs(spectateList:GetChildren()) do
+				if child:IsA("GuiObject") then child:Destroy() end
+			end
+			local stopBtn = makeButton(spectateList, "Stop Spectating", UDim2.new(1, 0, 0, 30), ZERO, colors.red)
+			stopBtn.MouseButton1Click:Connect(function()
+				currentSpectateTarget = nil
+				workspace.CurrentCamera.CameraSubject = getHumanoid()
+				workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+			end)
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= player then
+					local b = makeButton(spectateList, p.Name, UDim2.new(1, 0, 0, 30), ZERO, colors.softWhite)
+					b.MouseButton1Click:Connect(function()
+						currentSpectateTarget = p
+						if p.Character and p.Character:FindFirstChild("Humanoid") then
+							workspace.CurrentCamera.CameraSubject = p.Character.Humanoid
+						end
+					end)
+				end
+			end
+		end
+		refreshSpectateList()
+		Players.PlayerAdded:Connect(function() task.wait(0.1) refreshSpectateList() end)
+		Players.PlayerRemoving:Connect(function() task.wait(0.1) refreshSpectateList() end)
+	end
+
+	-- TELEPORT
+	addSection(teleportPage, "TELEPORT BOOKMARKS")
+	local openBookmarkBtn = makeButton(teleportPage, "Open Bookmark Window", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+	local bookmarkWindow, bookmarkPill = nil, nil
+
+	local function createBookmarkWindow()
+		if bookmarkWindow and bookmarkWindow.Parent then
+			bookmarkWindow.Visible = true
+			if bookmarkPill then bookmarkPill.Visible = false end
+			return
+		end
+		bookmarkWindow = Instance.new("Frame")
+		bookmarkWindow.Size = UDim2.fromOffset(200, 250)
+		bookmarkWindow.Position = UDim2.new(0.5, -100, 0.5, -125)
+		bookmarkWindow.BackgroundColor3 = colors.white
+		bookmarkWindow.BackgroundTransparency = 0.15
+		bookmarkWindow.BorderSizePixel = 0
+		bookmarkWindow.ZIndex = 10
+		bookmarkWindow.Parent = gui
+		corner(bookmarkWindow, 10)
+		stroke(bookmarkWindow, colors.white, 2, 0)
+		applyDecor(bookmarkWindow, 9)
+
+		local bHeader = Instance.new("Frame")
+		bHeader.Size = UDim2.new(1, 0, 0, 24)
+		bHeader.BackgroundColor3 = colors.white
+		bHeader.BackgroundTransparency = 0.5
+		bHeader.BorderSizePixel = 0
+		bHeader.ZIndex = 11
+		bHeader.Parent = bookmarkWindow
+		corner(bHeader, 10)
+		makeLabel(bHeader, "Itsuki Bookmarks", UDim2.new(1, -60, 1, 0), UDim2.fromOffset(10, 0), 12, colors.text).TextXAlignment = Enum.TextXAlignment.Center
+
+		local closeB = makeButton(bHeader, "X", UDim2.fromOffset(24, 24), UDim2.new(1, -54, 0, 0), colors.softWhite)
+		closeB.TextSize = 14
+		closeB.ZIndex = 12
+		closeB.MouseButton1Click:Connect(function()
+			bookmarkWindow.Visible = false
+			if not bookmarkPill or not bookmarkPill.Parent then
+				bookmarkPill = Instance.new("TextButton")
+				bookmarkPill.Size = UDim2.fromOffset(120, 30)
+				bookmarkPill.Position = UDim2.new(0.5, -60, 0.5, 100)
+				bookmarkPill.BackgroundColor3 = colors.white
+				bookmarkPill.BackgroundTransparency = 0.2
+				bookmarkPill.Text = "Bookmarks"
+				bookmarkPill.Font = TYPEWRITER_FONT
+				bookmarkPill.TextColor3 = colors.text
+				bookmarkPill.ZIndex = 10
+				bookmarkPill.Parent = gui
+				corner(bookmarkPill, 15)
+				stroke(bookmarkPill, colors.white, 1.5, 0)
+				local pd, pi, ps, pp
+				bookmarkPill.InputBegan:Connect(function(input)
+					if input.UserInputType == Enum.UserInputType.MouseButton1
+						or input.UserInputType == Enum.UserInputType.Touch then
+						pd = true ps = input.Position pp = bookmarkPill.Position
+						input.Changed:Connect(function()
+							if input.UserInputState == Enum.UserInputState.End then pd = false end
+						end)
+					end
+				end)
+				bookmarkPill.InputChanged:Connect(function(input)
+					if input.UserInputType == Enum.UserInputType.MouseMovement
+						or input.UserInputType == Enum.UserInputType.Touch then
+						pi = input
+					end
+				end)
+				UserInputService.InputChanged:Connect(function(input)
+					if pd and input == pi then
+						local d = input.Position - ps
+						bookmarkPill.Position = UDim2.new(
+							pp.X.Scale, pp.X.Offset + d.X,
+							pp.Y.Scale, pp.Y.Offset + d.Y
+						)
+					end
+				end)
+				bookmarkPill.MouseButton1Click:Connect(function()
+					bookmarkWindow.Visible = true
+					bookmarkPill.Visible = false
+				end)
+			end
+			bookmarkPill.Visible = true
+		end)
+
+		local destroyB = makeButton(bHeader, "Del", UDim2.fromOffset(24, 24), UDim2.new(1, -26, 0, 0), colors.red)
+		destroyB.TextSize = 14
+		destroyB.ZIndex = 12
+		destroyB.MouseButton1Click:Connect(function()
+			bookmarkWindow:Destroy()
+			bookmarkWindow = nil
+			if bookmarkPill then bookmarkPill:Destroy() bookmarkPill = nil end
+		end)
+
+		local bd, bi, bs, bp
+		bHeader.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch then
+				bd = true bs = input.Position bp = bookmarkWindow.Position
+				input.Changed:Connect(function()
+					if input.UserInputState == Enum.UserInputState.End then bd = false end
+				end)
+			end
+		end)
+		bHeader.InputChanged:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseMovement
+				or input.UserInputType == Enum.UserInputType.Touch then
+				bi = input
+			end
+		end)
+		UserInputService.InputChanged:Connect(function(input)
+			if bd and input == bi then
+				local d = input.Position - bs
+				bookmarkWindow.Position = UDim2.new(
+					bp.X.Scale, bp.X.Offset + d.X,
+					bp.Y.Scale, bp.Y.Offset + d.Y
+				)
+			end
+		end)
+
+		local bContent = Instance.new("Frame")
+		bContent.Size = UDim2.new(1, -10, 1, -34)
+		bContent.Position = UDim2.fromOffset(5, 29)
+		bContent.BackgroundTransparency = 1
+		bContent.ZIndex = 11
+		bContent.Parent = bookmarkWindow
+
+		local pNameBox = makeBox(bContent, "Name this location", "")
+		pNameBox.Size = UDim2.new(1, 0, 0, 28)
+		pNameBox.ZIndex = 12
+
+		local pAddBtn = makeButton(bContent, "+ Save Position", UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 32), colors.softWhite)
+		pAddBtn.ZIndex = 12
+
+		local pList = Instance.new("ScrollingFrame")
+		pList.Size = UDim2.new(1, 0, 1, -70)
+		pList.Position = UDim2.fromOffset(0, 65)
+		pList.BackgroundTransparency = 1
+		pList.ScrollBarThickness = 4
+		pList.ScrollBarImageColor3 = colors.white
+		pList.CanvasSize = ZERO
+		pList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		pList.ZIndex = 12
+		pList.Parent = bContent
+		local pLay = Instance.new("UIListLayout")
+		pLay.Padding = UDim.new(0, 6)
+		pLay.Parent = pList
+
+		local savedPoints = {}
+		local nextPointId = 0
+
+		local function refreshBookmarks()
+			for _, child in ipairs(pList:GetChildren()) do
+				if child:IsA("Frame") or child:IsA("TextLabel") then child:Destroy() end
+			end
+			if #savedPoints == 0 then
+				makeLabel(pList, "No saved locations.", UDim2.new(1, 0, 0, 24), ZERO, 11, colors.muted).LayoutOrder = 1
+				return
+			end
+			for index, point in ipairs(savedPoints) do
+				local row = Instance.new("Frame")
+				row.Size = UDim2.new(1, 0, 0, 36)
+				row.BackgroundColor3 = colors.white
+				row.BackgroundTransparency = 0.86
+				row.BorderSizePixel = 0
+				row.LayoutOrder = index
+				row.Parent = pList
+				corner(row, 6)
+				stroke(row, colors.white, 1, 0.72)
+				local goB = makeButton(row, "> " .. point.name, UDim2.new(1, -60, 1, -4), UDim2.fromOffset(2, 2), colors.softWhite)
+				goB.TextSize = 11
+				goB.ZIndex = 13
+				goB.MouseButton1Click:Connect(function()
+					local root = getRoot()
+					if root then root.CFrame = point.cframe end
+				end)
+				local delB = makeButton(row, "X", UDim2.fromOffset(50, 28), UDim2.new(1, -54, 0, 4), colors.red)
+				delB.TextSize = 11
+				delB.ZIndex = 13
+				delB.MouseButton1Click:Connect(function()
+					for i, saved in ipairs(savedPoints) do
+						if saved.id == point.id then table.remove(savedPoints, i) break end
+					end
+					refreshBookmarks()
+				end)
+			end
+		end
+
+		pAddBtn.MouseButton1Click:Connect(function()
+			local root = getRoot()
+			if not root then return end
+			nextPointId = nextPointId + 1
+			local name = pNameBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
+			if name == "" then name = "Loc " .. nextPointId end
+			table.insert(savedPoints, {id = nextPointId, name = name, cframe = root.CFrame})
+			pNameBox.Text = ""
+			refreshBookmarks()
+		end)
+		refreshBookmarks()
+	end
+	openBookmarkBtn.MouseButton1Click:Connect(createBookmarkWindow)
+
+	addSection(teleportPage, "TELEPORT TO PLAYER")
+	local playerList = Instance.new("Frame")
+	playerList.Size = UDim2.new(1, 0, 0, 0)
+	playerList.AutomaticSize = Enum.AutomaticSize.Y
+	playerList.BackgroundTransparency = 1
+	playerList.Parent = teleportPage
+	local playerLayout = Instance.new("UIListLayout")
+	playerLayout.Padding = UDim.new(0, 6)
+	playerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	playerLayout.Parent = playerList
+
+	local function refreshPlayerList()
+		for _, child in ipairs(playerList:GetChildren()) do
+			if child:IsA("Frame") or child:IsA("TextLabel") then child:Destroy() end
+		end
+		local playersFound = false
+		for _, otherPlayer in ipairs(Players:GetPlayers()) do
+			if otherPlayer ~= player then
+				playersFound = true
+				local row = Instance.new("Frame")
+				row.Size = UDim2.new(1, 0, 0, 42)
+				row.BackgroundColor3 = colors.white
+				row.BackgroundTransparency = 0.86
+				row.BorderSizePixel = 0
+				row.Parent = playerList
+				corner(row, 8)
+				stroke(row, colors.white, 1, 0.72)
+				local tpButton = makeButton(row, "> " .. otherPlayer.Name, UDim2.new(1, 0, 1, -6), UDim2.fromOffset(4, 3), colors.softWhite)
+				tpButton.TextXAlignment = Enum.TextXAlignment.Left
+				tpButton.MouseButton1Click:Connect(function()
+					local root = getRoot()
+					local tc = otherPlayer.Character
+					local tr = tc and tc:FindFirstChild("HumanoidRootPart")
+					if root and tr then root.CFrame = tr.CFrame + Vector3.new(3, 0, 3) end
+				end)
+			end
+		end
+		if not playersFound then
+			makeLabel(playerList, "You are the only player here.", UDim2.new(1, 0, 0, 30), ZERO, 12, colors.muted).LayoutOrder = 1
+		end
+	end
+	refreshPlayerList()
+	Players.PlayerAdded:Connect(function() task.wait(0.1) refreshPlayerList() end)
+	Players.PlayerRemoving:Connect(function() task.wait(0.1) refreshPlayerList() end)
+
+	-- ANIMATION PAGE
+	addSection(animationPage, "CHARACTER ANIMATIONS")
+	local mageButton = makeButton(animationPage, "Activate Mage Animation", UDim2.new(1, 0, 0, 44), ZERO, colors.softWhite)
+	mageButton.TextSize = 14
+	local mageStatus = makeLabel(animationPage, "Status: Not activated", UDim2.new(1, 0, 0, 30), ZERO, 11, colors.muted)
+	mageButton.MouseButton1Click:Connect(function()
+		mageButton.Text = "Activating Mage Pack..."
+		mageButton.Active = false
+		task.spawn(function()
+			if activateMagePack() then
+				mageButton.Text = "Mage Animation Activated"
+				mageStatus.Text = "Status: Mage pack active"
+			else
+				mageButton.Text = "Activate Mage Animation"
+				mageButton.Active = true
+				mageStatus.Text = "Status: Activation failed - try again"
+			end
+		end)
+	end)
+
+	-- CROSSHAIR
+	local crosshair = Instance.new("ImageLabel")
+	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
+	crosshair.Position = UDim2.fromScale(0.5, 0.5)
+	crosshair.Size = UDim2.fromOffset(58, 66)
+	crosshair.BackgroundTransparency = 1
+	crosshair.Image = CHIBI_IMAGE
+	crosshair.ImageTransparency = 0
+	crosshair.ScaleType = Enum.ScaleType.Fit
+	crosshair.Visible = false
+	crosshair.ZIndex = 1000
+	crosshair.Parent = gui
+
+	-- PING
+	local pingBox = Instance.new("Frame")
+	pingBox.Size = UDim2.fromOffset(200, 30)
+	pingBox.Position = UDim2.new(1, -210, 0, 10)
+	pingBox.BackgroundColor3 = colors.white
+	pingBox.BackgroundTransparency = 0.5
+	pingBox.BorderSizePixel = 0
+	pingBox.Visible = true
+	pingBox.ZIndex = 999
+	pingBox.Parent = gui
+	corner(pingBox, 8)
+	stroke(pingBox, colors.white, 1, 0.2)
+	local pingText = makeLabel(pingBox, "Ping: -- | Age: -- | Region: --", UDim2.new(1, 0, 1, 0), ZERO, 11, colors.text)
+	pingText.TextXAlignment = Enum.TextXAlignment.Center
+
+	task.spawn(function()
+		local region = "Unknown"
+		pcall(function()
+			region = game:GetService("LocalizationService"):GetCountryRegionForPlayerAsync(player)
+		end)
+		if not region then region = "Unknown" end
+		RunService.RenderStepped:Connect(function()
+			local ping = 0
+			pcall(function() ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
+			local ageSeconds = math.floor(workspace.DistributedGameTime)
+			local ageMins = math.floor(ageSeconds / 60)
+			pingText.Text = string.format("Ping: %dms | Age: %dm | Region: %s", ping, ageMins, tostring(region))
+		end)
+	end)
+
+	-- SETTINGS
+	local confirmPopup = nil
+	do
+		addSection(settingsPage, "INTERFACE SETTINGS")
+		local crosshairToggle = makeButton(settingsPage, "Crosshair: OFF", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+		crosshairToggle.MouseButton1Click:Connect(function()
+			crosshair.Visible = not crosshair.Visible
+			crosshairToggle.Text = crosshair.Visible and "Crosshair: ON" or "Crosshair: OFF"
+		end)
+
+		local fullbrightEnabled = false
+		local originalBrightness, originalClockTime, originalAmbient, originalOutdoorAmbient
+		local fullbrightBtn = makeButton(settingsPage, "Fullbright: OFF", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+		fullbrightBtn.MouseButton1Click:Connect(function()
+			fullbrightEnabled = not fullbrightEnabled
+			fullbrightBtn.Text = fullbrightEnabled and "Fullbright: ON" or "Fullbright: OFF"
+			if fullbrightEnabled then
+				originalBrightness = Lighting.Brightness
+				originalClockTime = Lighting.ClockTime
+				originalAmbient = Lighting.Ambient
+				originalOutdoorAmbient = Lighting.OutdoorAmbient
+				Lighting.Brightness = 2
+				Lighting.ClockTime = 12
+				Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+				Lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
+			else
+				Lighting.Brightness = originalBrightness
+				Lighting.ClockTime = originalClockTime
+				Lighting.Ambient = originalAmbient
+				Lighting.OutdoorAmbient = originalOutdoorAmbient
+			end
+		end)
+
+		local pingToggle = makeButton(settingsPage, "Ping Checker: ON", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+		pingToggle.MouseButton1Click:Connect(function()
+			pingBox.Visible = not pingBox.Visible
+			pingToggle.Text = pingBox.Visible and "Ping Checker: ON" or "Ping Checker: OFF"
+		end)
+
+		addSection(settingsPage, "GAME UTILS")
+
+		local skyboxBtn = makeButton(settingsPage, "Itsuki Skybox: OFF", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+		local origSky = nil
+		skyboxBtn.MouseButton1Click:Connect(function()
+			if not skyboxBtn:GetAttribute("On") then
+				skyboxBtn:SetAttribute("On", true)
+				skyboxBtn.Text = "Itsuki Skybox: ON"
+				local existing = Lighting:FindFirstChildOfClass("Sky")
+				if not origSky and existing then origSky = existing:Clone() end
+				local sky = existing
+				if not sky then
+					sky = Instance.new("Sky")
+					sky.Parent = Lighting
+				end
+				sky.SkyboxBk = "rbxassetid://133699165073574"
+				sky.SkyboxDn = "rbxassetid://133699165073574"
+				sky.SkyboxFt = "rbxassetid://133699165073574"
+				sky.SkyboxUp = "rbxassetid://133699165073574"
+				sky.SkyboxLf = "rbxassetid://133699165073574"
+				sky.SkyboxRt = "rbxassetid://94111801420986"
+			else
+				skyboxBtn:SetAttribute("On", false)
+				skyboxBtn.Text = "Itsuki Skybox: OFF"
+				local sky = Lighting:FindFirstChildOfClass("Sky")
+				if sky then sky:Destroy() end
+				if origSky then origSky.Parent = Lighting end
+			end
+		end)
+
+		local rejoinBtn = makeButton(settingsPage, "Rejoin Server", UDim2.new(1, 0, 0, 38), ZERO, colors.softWhite)
+		local function closeConfirm()
+			if confirmPopup then confirmPopup:Destroy() confirmPopup = nil end
+		end
+		local function showRejoinConfirm()
+			if confirmPopup then return end
+			confirmPopup = Instance.new("TextButton")
+			confirmPopup.Text = ""
+			confirmPopup.AutoButtonColor = false
+			confirmPopup.Size = UDim2.fromScale(1, 1)
+			confirmPopup.BackgroundColor3 = Color3.new(0, 0, 0)
+			confirmPopup.BackgroundTransparency = 0.55
+			confirmPopup.BorderSizePixel = 0
+			confirmPopup.ZIndex = 2000
+			confirmPopup.Parent = gui
+
+			local box = Instance.new("Frame")
+			box.AnchorPoint = Vector2.new(0.5, 0.5)
+			box.Position = UDim2.fromScale(0.5, 0.5)
+			box.Size = UDim2.fromOffset(240, 120)
+			box.BackgroundColor3 = colors.white
+			box.BackgroundTransparency = 0.1
+			box.BorderSizePixel = 0
+			box.ZIndex = 2001
+			box.Parent = confirmPopup
+			corner(box, 12)
+			stroke(box, colors.white, 2, 0)
+			local scale = Instance.new("UIScale")
+			scale.Scale = 0.8
+			scale.Parent = box
+			TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
+
+			local msg = makeLabel(box, "Are you sure you want to rejoin?", UDim2.new(1, -20, 0, 50), UDim2.fromOffset(10, 8), 14, colors.text)
+			msg.TextXAlignment = Enum.TextXAlignment.Center
+			msg.TextWrapped = true
+			msg.ZIndex = 2002
+
+			local yes = makeButton(box, "Yes", UDim2.new(0.5, -15, 0, 36), UDim2.new(0, 10, 1, -46), colors.red)
+			yes.ZIndex = 2002
+			local no = makeButton(box, "Cancel", UDim2.new(0.5, -15, 0, 36), UDim2.new(0.5, 5, 1, -46), colors.softWhite)
+			no.ZIndex = 2002
+			yes.MouseButton1Click:Connect(function()
+				closeConfirm()
+				TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+			end)
+			no.MouseButton1Click:Connect(closeConfirm)
+		end
+		rejoinBtn.MouseButton1Click:Connect(showRejoinConfirm)
+
+		makeLabel(settingsPage, "Right Shift or the image button reopens the menu.", UDim2.new(1, 0, 0, 34), ZERO, 11, colors.muted)
+	end
+
+	closeButton.MouseButton1Click:Connect(function() window.Visible = false end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then return end
+		if input.KeyCode == Enum.KeyCode.RightShift then
+			window.Visible = not window.Visible
+		end
+	end)
+
+	-- REOPEN BUTTON
+	local reopenButton = Instance.new("ImageButton")
+	reopenButton.Size = UDim2.fromOffset(48, 48)
+	reopenButton.Position = UDim2.new(1, -62, 1, -72)
+	reopenButton.BackgroundColor3 = colors.white
+	reopenButton.BackgroundTransparency = 0.76
+	reopenButton.BorderSizePixel = 0
+	reopenButton.Image = ""
+	reopenButton.ImageTransparency = 1
+	reopenButton.ScaleType = Enum.ScaleType.Fit
+	reopenButton.ZIndex = 1100
+	reopenButton.AutoButtonColor = false
+	reopenButton.Parent = gui
+	corner(reopenButton, 24)
+	stroke(reopenButton, colors.white, 1.5, 0.15)
+
+	local iconA = Instance.new("ImageLabel")
+	iconA.Size = UDim2.fromScale(0.95, 0.95)
+	iconA.Position = UDim2.fromScale(0.025, 0.025)
+	iconA.BackgroundTransparency = 1
+	iconA.Image = ICON_FRAMES[1]
+	iconA.ScaleType = Enum.ScaleType.Stretch
+	iconA.ZIndex = 1101
+	iconA.Parent = reopenButton
+	corner(iconA, 999)
+
+	local iconB = Instance.new("ImageLabel")
+	iconB.Size = UDim2.fromScale(0.95, 0.95)
+	iconB.Position = UDim2.fromScale(0.025, 0.025)
+	iconB.BackgroundTransparency = 1
+	iconB.Image = ICON_FRAMES[2]
+	iconB.ImageTransparency = 1
+	iconB.ScaleType = Enum.ScaleType.Stretch
+	iconB.ZIndex = 1102
+	iconB.Parent = reopenButton
+	corner(iconB, 999)
+
+	local iconMorphing = true
+	local iconFrameIndex = 1
+	task.spawn(function()
+		while iconMorphing and reopenButton.Parent do
+			local current = (iconFrameIndex % 2 == 1) and iconA or iconB
+			local nextIcon = (current == iconA) and iconB or iconA
+			local nextFrameIndex = (iconFrameIndex % #ICON_FRAMES) + 1
+			iconFrameIndex = nextFrameIndex
+			nextIcon.Image = ICON_FRAMES[nextFrameIndex]
+			nextIcon.ImageTransparency = 1
+			TweenService:Create(current, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { ImageTransparency = 1 }):Play()
+			TweenService:Create(nextIcon, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { ImageTransparency = 0 }):Play()
+			task.wait(1.5)
+		end
+	end)
+
+	local iconDragging, iconMoved, iconInput, iconStartPointer, iconStartPosition = false, false, nil, nil, nil
+	reopenButton.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			iconDragging = true iconMoved = false iconInput = input
+			iconStartPointer = input.Position
+			iconStartPosition = reopenButton.AbsolutePosition
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not iconDragging or not iconInput then return end
+		local isMouseMove = iconInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement
+		local isTouchMove = iconInput.UserInputType == Enum.UserInputType.Touch and input == iconInput
+		if not isMouseMove and not isTouchMove then return end
+		local delta = input.Position - iconStartPointer
+		if delta.Magnitude > 6 then iconMoved = true end
+		if iconMoved then
+			local camera = workspace.CurrentCamera
+			if not camera then return end
+			local viewport = camera.ViewportSize
+			local buttonSize = reopenButton.AbsoluteSize
+			reopenButton.Position = UDim2.fromOffset(
+				math.clamp(iconStartPosition.X + delta.X, 0, viewport.X - buttonSize.X),
+				math.clamp(iconStartPosition.Y + delta.Y, 0, viewport.Y - buttonSize.Y)
+			)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if not iconDragging or not iconInput then return end
+		local isMouseRelease = iconInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1
+		local isTouchRelease = iconInput.UserInputType == Enum.UserInputType.Touch and input == iconInput
+		if isMouseRelease or isTouchRelease then
+			iconDragging = false
+			if not iconMoved then window.Visible = not window.Visible end
+			iconInput = nil iconStartPointer = nil iconStartPosition = nil
+		end
+	end)
+
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync({crosshair, iconA, iconB})
+		end)
+	end)
+
+	player.CharacterAdded:Connect(function(character)
+		if savedWalkSpeed then
+			task.spawn(function()
+				local humanoid = character:WaitForChild("Humanoid", 10)
+				if not humanoid then return end
+				applySavedMovement(humanoid)
+				task.wait(1)
+				if humanoid.Parent then applySavedMovement(humanoid) end
+			end)
+		end
+		task.wait(0.5)
+		pcall(refreshPlayerList)
+		if mageAnimationsEnabled then
+			task.spawn(function()
+				if applyMageAnimations(character) then
+					mageStatus.Text = "Status: Mage pack active"
+				else
+					mageStatus.Text = "Status: Could not reapply Mage pack"
+				end
+			end)
+		end
+		if itsukiFlying then stopItsukiFlight() end
+		if noclipEnabled then
+			noclipEnabled = false
+			if noclipConnection then noclipConnection:Disconnect() noclipConnection = nil end
+			restoreCollisions()
+			noclipButton.Text = "Noclip: OFF"
+		end
+		if hitboxLoop then hitboxLoop:Disconnect() hitboxLoop = nil end
+	end)
+
+	gui.Destroying:Connect(function()
+		iconMorphing = false
+		 petalActive = false
+		aimbotEnabled = false
+		freecamEnabled = false
+		if outlineConnection then outlineConnection:Disconnect() end
+		if itsukiFlying then stopItsukiFlight() end
+		if noclipConnection then noclipConnection:Disconnect() end
+		if aimbotConnection then aimbotConnection:Disconnect() end
+		if freecamConnection then freecamConnection:Disconnect() end
+		if freecamMouseConn then freecamMouseConn:Disconnect() end
+		if freecamTouchConn then freecamTouchConn:Disconnect() end
+		if freecamKeyDownConn then freecamKeyDownConn:Disconnect() end
+		if freecamKeyUpConn then freecamKeyUpConn:Disconnect() end
+		if miniDragConnection then miniDragConnection:Disconnect() end
+		if miniPillDragConnection then miniPillDragConnection:Disconnect() end
+		if confirmPopup then confirmPopup:Destroy() end
+		if bookmarkWindow and bookmarkWindow.Parent then bookmarkWindow:Destroy() end
+		if bookmarkPill and bookmarkPill.Parent then bookmarkPill:Destroy() end
+		if mobileCamFrame then mobileCamFrame:Destroy() end
+		if hitboxLoop then hitboxLoop:Disconnect() hitboxLoop = nil end
+		if killAuraConnection then killAuraConnection:Disconnect() killAuraConnection = nil end
+		for _, connection in ipairs(characterConnections) do
+			if connection and connection.Disconnect then connection:Disconnect() end
+		end
+		restoreCollisions()
+		if sound then sound:Destroy() end
+	end)
+
+	showPage("Movement")
+	print("[Itsuki UI] Loaded successfully.")
+end, function(e) return tostring(e) .. "\n" .. debug.traceback() end)
+
+-- ERROR REPORTER
+if not ok then
+	warn("[Itsuki UI] ERROR: " .. tostring(err))
+	pcall(function()
+		local sg = Instance.new("ScreenGui")
+		sg.Name = "ItsukiError"
+		sg.ResetOnSpawn = false
+		sg.DisplayOrder = 999
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.new(0.8, 0, 0, 200)
+		t.Position = UDim2.new(0.1, 0, 0, 60)
+		t.BackgroundColor3 = Color3.fromRGB(60, 0, 0)
+		t.TextColor3 = Color3.new(1, 1, 1)
+		t.TextWrapped = true
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.TextYAlignment = Enum.TextYAlignment.Top
+		t.TextSize = 14
+		t.Font = Enum.Font.Code
+		t.Text = "Itsuki UI error (screenshot this):\n" .. tostring(err)
+		t.Parent = sg
+		local placed = pcall(function()
+			sg.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+		end)
+		if not placed then
+			sg.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+		end
+	end)
+end
